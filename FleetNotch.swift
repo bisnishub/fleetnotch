@@ -927,9 +927,8 @@ struct Mostrador: View {
         return g(h) == g(id) ? 0.4 : 1
     }
 
-    /// Uma linha, sempre no mesmo lugar (nada pula): o que está sob o mouse; parado, o que mais pede atenção.
-    @ViewBuilder func legendaView(on: [Maquina], off: [Maquina], aps: [Aparelho]) -> some View {
-        let (texto, cor): (String, Color) = {
+    /// O texto e a cor da legenda; separado da view porque, num closure só, o Swift 6.2 desiste de inferir o tipo (issue #4).
+    func legendaInfo(on: [Maquina], off: [Maquina], aps: [Aparelho]) -> (String, Color) {
             let h = ilha.hover ?? ""
             if h.hasPrefix("mac:"), let q = on.first(where: { "mac:" + ($0.nome ?? "") == h }), let md = q.medidas {
                 let nums = Paleta.v.metricas.map { nomeMetrica($0) + " " + md.texto($0) }.joined(separator: "  ")
@@ -959,9 +958,11 @@ struct Mostrador: View {
                     let orca = FileManager.default.fileExists(atPath: "/Applications/Orca.app") ? "  ·  " + t("clique pra entrar pelo Orca") : ""
                     return ("\(c.rotulo)  ·  \(c.ferramenta ?? "")  ·  " + t("sem login") + orca, Paleta.secundario)
                 }
-                return c.nivel < 0 ? ("\(c.rotulo)  ·  \(c.ferramenta ?? "")  ·  " + c.card.joined(separator: "  ·  "), Paleta.secundario)
-                    : ("\(c.rotulo)  ·  \(c.ferramenta ?? "")  ·  " + usoJanela(c) + "  ·  " + t("volta {0}", c.reset ?? "—") + "  ·  " + t("clique pra ver por modelo"),
-                       c.nivel >= 1 ? Paleta.estado(c.nivel) : Paleta.secundario)
+                let base: String = "\(c.rotulo)  ·  \(c.ferramenta ?? "")  ·  "
+                if c.nivel < 0 { return (base + c.card.joined(separator: "  ·  "), Paleta.secundario) }
+                let volta: String = t("volta {0}", c.reset ?? "—")
+                let txt: String = base + usoJanela(c) + "  ·  " + volta + "  ·  " + t("clique pra ver por modelo")
+                return (txt, c.nivel >= 1 ? Paleta.estado(c.nivel) : Paleta.secundario)
             }
             if h.hasPrefix("ap:"), let a = aps.first(where: { "ap:" + $0.id == h }) { return (a.detalhe, Paleta.secundario) }
             if h.hasPrefix("clip:"), let i = copiados.itens.first(where: { "clip:" + $0.id.uuidString == h }) { return (legendaCopiado(i), Paleta.secundario) }
@@ -970,7 +971,11 @@ struct Mostrador: View {
             let a = atencao(e)
             guard let p = a.first else { return (Paleta.leve ? "" : t("Tudo em ordem"), Paleta.terciario) }
             return (p.texto + (a.count > 1 ? "  ·  +\(a.count - 1)" : ""), Paleta.estado(p.nivel))
-        }()
+    }
+
+    /// Uma linha, sempre no mesmo lugar (nada pula): o que está sob o mouse; parado, o que mais pede atenção.
+    @ViewBuilder func legendaView(on: [Maquina], off: [Maquina], aps: [Aparelho]) -> some View {
+        let (texto, cor) = legendaInfo(on: on, off: off, aps: aps)
         Group {
             if legenda && ilha.hover == nil { Legenda(visual: cfg.visual) } else if ilha.hover == "ap:rede", let a = aps.first(where: { $0.id == "rede" }) {
                 LegendaRede(a: a)
